@@ -1,0 +1,25 @@
+/* CareLoop light theme. Canonical values for the guide and product. */
+@import url("fonts/inter.css");
+:root {
+  --action: #4c64d9;
+  --action-hover: #3a50c0;
+  --action-pressed: #2d409e;
+  --ink: #1b203e;
+  --muted: #59607b;
+  --stroke: #8086a6;
+  --line: #e6e7f0;
+  --fill: #f5f7fb;
+  --paper: #fff;
+  --ready: #116443; --ready-bg: #eaf6ef;
+  --blocked: #963831; --blocked-bg: #fff0ee;
+  --unknown: #765006; --unknown-bg: #fff5d8;
+  --radius-control: 8px; --radius-card: 16px; --radius-feature: 32px;
+  --shadow-raised: 0 1px 3px rgb(27 32 62 / 8%);
+  --shadow-overlay: 0 12px 32px -8px rgb(27 32 62 / 20%), 0 2px 6px rgb(27 32 62 / 8%);
+  --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 32px; --s6: 48px;
+  --font: 'Inter', system-ui, sans-serif;
+  --regular: 400; --medium: 500; --semibold: 600;
+  --tracking-title: -.035em; --tracking-heading: -.02em;
+  --small: .875rem; --body: 1rem; --heading: 1.5rem; --title: clamp(2rem, 5vw, 3rem);
+  --target: 44px; --focus: 3px solid var(--action); --focus-offset: 3px;
+}
