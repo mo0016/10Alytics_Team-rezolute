@@ -1,0 +1,13 @@
+column,horizon,method,n,MAE,skill_vs_latest_pct
+elective_wait_weeks,1,damped_trend,1696,1.1277880727762803,1.790482058504228
+elective_wait_weeks,1,latest_value,1696,1.1483490566037735,0.0
+elective_wait_weeks,1,mean_last4,1696,1.1856869103773584,-3.251437666872037
+elective_wait_weeks,4,damped_trend,1060,1.6395698562443846,-8.709829712832162
+elective_wait_weeks,4,latest_value,1060,1.5082075471698113,0.0
+elective_wait_weeks,4,mean_last4,1060,1.9454952830188679,-28.993870019390755
+icu_occupancy_pct,1,damped_trend,1696,3.267377372529203,6.024182613842866
+icu_occupancy_pct,1,latest_value,1696,3.4768278301886792,0.0
+icu_occupancy_pct,1,mean_last4,1696,3.0026385613207545,13.63856055081657
+icu_occupancy_pct,4,damped_trend,1060,4.714822551662178,-25.741254585666695
+icu_occupancy_pct,4,latest_value,1060,3.749622641509434,0.0
+icu_occupancy_pct,4,mean_last4,1060,3.6160141509433963,3.5632516479645715

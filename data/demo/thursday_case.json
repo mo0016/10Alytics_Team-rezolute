@@ -1,0 +1,22 @@
+{
+  "case_id": "thursday-session-1",
+  "region_system_id": 1,
+  "session_day": 0,
+  "eligible_patients": 10,
+  "packs_per_patient": 1,
+  "attendance_probability": 0.85,
+  "walkin_factor": 0.2,
+  "session_capacity": 12,
+  "horizon_days": 28,
+  "on_hand_lots": [{"lot_id": "A-1", "qty": 6, "days_to_expiry": 45}],
+  "hospital_b_surplus": {"qty": 4, "days_to_expiry": 10, "own_use_rate": 1.0},
+  "options": [
+    {"option_id": "none", "label": "Do nothing", "lots": []},
+    {"option_id": "buy4", "label": "Buy 4 packs", "lots": [
+      {"lot_id": "BUY-1", "qty": 4, "days_to_expiry": 180, "arrival_day": -1, "unit_cost": 120, "source": "market"}]},
+    {"option_id": "transfer_thu", "label": "Accept 4 from Hospital B (Thursday morning)", "lots": [
+      {"lot_id": "B-1", "qty": 4, "days_to_expiry": 21, "arrival_day": 0, "unit_cost": 10, "source": "hospital_b"}]},
+    {"option_id": "transfer_fri", "label": "Accept 4 from Hospital B (Friday)", "lots": [
+      {"lot_id": "B-1", "qty": 4, "days_to_expiry": 21, "arrival_day": 1, "unit_cost": 10, "source": "hospital_b"}]}
+  ]
+}
