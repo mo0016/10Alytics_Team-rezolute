@@ -1,0 +1,9 @@
+.env*
+**/.env*
+.venv/
+.vercel/
+.pytest_cache/
+**/__pycache__/
+**/node_modules/
+apps/web/dist/
+reports/CareLoop_Demo.mp4

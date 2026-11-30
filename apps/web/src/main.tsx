@@ -8,6 +8,8 @@ import {
 import { createRoot } from 'react-dom/client';
 import '../../../docs/design/tokens.css';
 import './workspace.css';
+import { RecoveryInsights } from './recovery';
+import { ScenarioImpact } from './scenario-impact';
 
 type Status = 'Ready' | 'Blocked' | 'Needs information';
 type Option = {
@@ -60,6 +62,7 @@ const sections = [
   { id: 'overview', label: 'Overview', icon: 'overview' },
   { id: 'supply', label: 'Supply options', icon: 'box' },
   { id: 'transfer', label: 'Transfer activity', icon: 'transfer' },
+  { id: 'recovery', label: 'Recovery insights', icon: 'trend' },
 ] as const;
 const currency = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -105,6 +108,7 @@ const glyphs = {
   ),
   arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
   check: <path d="m5 12 4 4 10-9" />,
+  trend: <path d="M4 5v15h16M7 15l4-5 4 2 4-6" />,
 };
 
 function Icon({ name }: { name: keyof typeof glyphs }) {
@@ -426,6 +430,19 @@ function Workspace({
     return () => window.removeEventListener('hashchange', readSection);
   }, []);
 
+  useLayoutEffect(() => {
+    if (section === 'supply' || section === 'transfer') {
+      document.getElementById(section)?.scrollIntoView();
+      return;
+    }
+    if (section !== 'recovery' && section !== 'overview') return;
+    const heading = document.getElementById(
+      section === 'recovery' ? 'recovery-title' : 'session-title',
+    );
+    heading?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [section]);
+
   function handleCaseError(e: unknown): boolean {
     if (e instanceof RequestError && e.status === 401) {
       onExit(
@@ -507,17 +524,25 @@ function Workspace({
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
       <a
-        href="#workspace"
+        href={section === 'recovery' ? '#recovery-title' : '#workspace'}
+        onClick={(event) => {
+          event.preventDefault();
+          document
+            .getElementById(
+              section === 'recovery' ? 'recovery-title' : 'session-title',
+            )
+            ?.focus();
+        }}
         className="sr-only focus:not-sr-only focus:fixed focus:z-10 focus:m-4 focus:rounded-button focus:bg-paper focus:p-3"
       >
-        Skip to session
+        Skip to content
       </a>
       <aside className="border-b border-line bg-paper lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0">
         <div className="flex items-center gap-3 px-4 pt-4 pb-3 sm:px-6 lg:pt-6 lg:pb-7">
           <Brand />
         </div>
         <nav
-          aria-label="Session workspace"
+          aria-label="CareLoop workspace"
           className="flex flex-wrap gap-1 px-3 pb-2 lg:grid lg:px-4"
         >
           {sections.map(({ id, label, icon }) => {
@@ -543,9 +568,10 @@ function Workspace({
         <header className="border-b border-line bg-paper">
           <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-8 lg:px-10">
             <p className="flex items-center gap-2 text-sm text-muted">
-              Sessions<span aria-hidden="true">/</span>
+              {section === 'recovery' ? 'Evidence' : 'Sessions'}
+              <span aria-hidden="true">/</span>
               <span className="font-medium text-ink tabular-nums">
-                {c.case_id}
+                {section === 'recovery' ? 'Recovery' : c.case_id}
               </span>
             </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -607,27 +633,32 @@ function Workspace({
           >
             {notice}
           </div>
-          {option && transfer && (
-            <>
-              <Overview
-                key={`overview:${actor.role}`}
-                c={c}
-                option={option}
-                coordinator={coordinator}
-                busy={busy}
-                change={change}
-              />
-              <SupplyOptions c={c} choice={choice} onChoose={setChoice} />
-              <TransferActivity
-                key={`transfer:${actor.role}`}
-                c={c}
-                transfer={transfer}
-                coordinator={coordinator}
-                stores={stores}
-                busy={busy}
-                change={change}
-              />
-            </>
+          {section === 'recovery' ? (
+            <RecoveryInsights />
+          ) : (
+            option &&
+            transfer && (
+              <>
+                <Overview
+                  key={`overview:${actor.role}`}
+                  c={c}
+                  option={option}
+                  coordinator={coordinator}
+                  busy={busy}
+                  change={change}
+                />
+                <SupplyOptions c={c} choice={choice} onChoose={setChoice} />
+                <TransferActivity
+                  key={`transfer:${actor.role}`}
+                  c={c}
+                  transfer={transfer}
+                  coordinator={coordinator}
+                  stores={stores}
+                  busy={busy}
+                  change={change}
+                />
+              </>
+            )
           )}
         </main>
       </div>
@@ -925,6 +956,7 @@ function SupplyOptions({
         Budget: USD {c.budget.toLocaleString('en-US')}. Quotes are not incurred
         costs.
       </p>
+      <ScenarioImpact caseId={c.case_id} />
     </section>
   );
 }

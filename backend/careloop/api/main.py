@@ -4,14 +4,17 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBasic, HTTPBasicCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from psycopg import Connection
 from pydantic import AwareDatetime, BaseModel, ConfigDict, StrictBool, field_validator, model_validator
 
+from careloop.evidence.recovery import ROOT, recovery_evidence
 from careloop.operations import demo, store
 from careloop.operations.rules import WAT, CaseFacts, CaseSnapshot, snapshot
 
@@ -172,6 +175,20 @@ def start_demo() -> demo.DemoSession:
         raise HTTPException(503, "Demo capacity is full. Please try again later.") from None
 
 
+@app.get("/api/evidence/recovery")
+def get_recovery_evidence() -> dict:
+    try:
+        return recovery_evidence()
+    except (OSError, ValueError, KeyError) as error:
+        raise HTTPException(503, "The recovery evidence files are unavailable or incomplete.") from error
+
+
+@app.get("/api/evidence/board-report", response_class=FileResponse)
+def board_report() -> FileResponse:
+    return FileResponse(ROOT / "reports/CareLoop Board Report.pdf", media_type="application/pdf",
+                        filename="CareLoop Board Report.pdf", content_disposition_type="inline")
+
+
 @app.get("/api/me")
 def me(actor: Actor) -> Identity:
     return Identity(role=actor.role, hospital=actor.hospital)
@@ -205,3 +222,13 @@ def receive(case_id: str, actor: Actor) -> CaseSnapshot:
     with store.connection() as conn:
         case = read_authorized_case(conn, case_id, actor, lock=True)
         return case_view(store.receive(conn, case), actor)
+
+
+if web_dist := os.environ.get("CARELOOP_WEB_DIST"):
+    web_root = Path(web_dist).resolve(strict=True)
+    app.mount("/assets", StaticFiles(directory=web_root / "assets"), name="web-assets")
+
+    @app.get("/", include_in_schema=False, response_class=FileResponse)
+    @app.get("/login", include_in_schema=False, response_class=FileResponse)
+    def web_shell() -> FileResponse:
+        return FileResponse(web_root / "index.html", media_type="text/html")

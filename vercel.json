@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "buildCommand": "npm ci --prefix apps/web --include=dev && npm run build --prefix apps/web",
+  "functions": {
+    "app.py": {
+      "includeFiles": "{apps/web/dist/**,backend/careloop/operations/schema.sql,data/processed/cleaned_region_by_quarter.csv,reports/forecast_evaluation.csv,reports/sample_forecast.csv,reports/CareLoop Board Report.pdf}",
+      "excludeFiles": "{apps/web/node_modules/**,apps/web/src/**,backend/tests/**,docs/**,scripts/**,reports/CareLoop_Demo.mp4,reports/cleaned_region_by_quarter.csv}"
+    }
+  }
+}
