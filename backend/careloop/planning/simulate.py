@@ -1,5 +1,7 @@
 """Check and simulate supply options for a single session."""
 
+from collections import Counter
+from datetime import date, datetime
 from hashlib import sha256
 
 import numpy as np
@@ -17,144 +19,139 @@ def fefo_consume(lots, demand):
     return demand, remaining
 
 
-def check_option(case, option):
-    """Check whether the option supplies every eligible patient by the session."""
-    # Check required fields before using any stock quantities or dates.
-    on_hand = case["on_hand_lots"]
-    option_lots = option["lots"]
-    result = {"option_id": option["option_id"]}
+def _stock(case, option):
+    # Opening inventory is already present; offered stock needs an arrival time.
+    session = datetime.fromisoformat(case["session_datetime"])
+    opening = case["on_hand_lots"]
+    offers = option["lots"]
     for lots, fields in (
-        (on_hand, ("qty", "days_to_expiry")),
-        (option_lots, ("qty", "days_to_expiry", "arrival_day")),
+        (opening, ("location", "qty", "expiry_date")),
+        (offers, ("location", "qty", "expiry_date", "arrival_datetime", "unit_cost")),
     ):
         for lot in lots:
             for field in fields:
                 if lot.get(field) is None:
-                    return dict(
-                        result,
-                        status="Needs information",
-                        missing_quantity=None,
-                        reason=f"{lot['lot_id']} is missing {field}",
-                        next_owner="Hospital A pharmacy",
-                    )
+                    raise ValueError(f"{lot['lot_id']} is missing {field}")
 
-    # Count unexpired stock that will be present for the session.
-    session_day = case["session_day"]
-    needed = case["eligible_patients"] * case["packs_per_patient"]
-    usable = [
-        lot for lot in on_hand + option_lots
-        if lot["days_to_expiry"] > session_day
+    # Only transfers within the available donor quantity and original expiry can proceed.
+    donors = {lot["lot_id"]: lot for lot in opening if lot["location"] == "B"}
+    offered = Counter()
+    for lot in offers:
+        if lot.get("source_location") == "B":
+            batch = lot.get("batch_id")
+            donor = donors.get(batch)
+            offered[batch] += lot["qty"]
+            if (donor is None or donor["expiry_date"] != lot["expiry_date"]
+                    or offered[batch] > donor["qty"] - donor.get("protected_qty", 0)):
+                raise ValueError(f"{lot['lot_id']} needs a valid unprotected donor batch")
+
+    # Separate received stock from offers arriving after the session.
+    received, late = [], []
+    for lot in offers:
+        if lot["location"] == "A" and date.fromisoformat(lot["expiry_date"]) > session.date():
+            arrival = datetime.fromisoformat(lot["arrival_datetime"])
+            (received if arrival <= session else late).append(lot)
+    return session, received, late
+
+
+def _usable_at_a(case, session, received):
+    # Keep A's emergency reserve separate from stock for the session.
+    return [
+        (date.fromisoformat(lot["expiry_date"]), lot["qty"] - lot.get("protected_qty", 0))
+        for lot in case["on_hand_lots"] + received
+        if lot["location"] == "A" and date.fromisoformat(lot["expiry_date"]) > session.date()
     ]
-    available = sum(
-        lot["qty"] for lot in usable if lot.get("arrival_day", session_day) <= session_day
-    )
-    missing = max(0, needed - available)
+
+
+def check_option(case, option):
+    """Check whether the option covers every booking by the session."""
+    # Explain missing inputs before counting stock.
+    result = {"option_id": option["option_id"]}
+    try:
+        session, received, late = _stock(case, option)
+    except (ValueError, TypeError) as error:
+        return dict(result, supply_status="Needs information", missing_quantity=None,
+                    reason=str(error), next_owner="Hospital A pharmacy")
+
+    # Check the fixed booking gap and give the team its next action.
+    missing = max(0, case["booked"] - sum(qty for _, qty in _usable_at_a(case, session, received)))
     if missing == 0:
-        return dict(
-            result,
-            status="Ready",
-            missing_quantity=0,
-            reason="Enough usable packs by the session",
-            next_owner="Hospital A session lead",
-        )
+        status, reason, owner = "Ready", "Enough usable packs by the session", "Hospital A session lead"
+    elif late:
+        lot = late[0]
+        status = "Blocked"
+        reason = f"{lot['lot_id']} arrives {lot['arrival_datetime']}, after the session"
+        owner = "Hospital B dispatch"
+    else:
+        status, reason, owner = "Blocked", f"Short by {missing} packs", "Hospital A buyer"
+    return dict(result, supply_status=status, missing_quantity=missing, reason=reason, next_owner=owner)
 
-    # Route a late, otherwise usable lot to dispatch and other shortages to the buyer.
-    for lot in usable:
-        if lot.get("arrival_day", session_day) > session_day:
-            return dict(
-                result,
-                status="Blocked",
-                missing_quantity=missing,
-                reason=f"{lot['lot_id']} arrives on day {lot['arrival_day']}, after the session",
-                next_owner="Hospital B dispatch",
-            )
-    return dict(
-        result,
-        status="Blocked",
-        missing_quantity=missing,
-        reason=f"Short by {missing} packs",
-        next_owner="Hospital A buyer",
+
+def simulate_options(case, n=10000, seed=2026):
+    """Compare independent offers with one shared attendance sample."""
+    # Draw booked attendance once, without walk-ins or regional pressure.
+    rng = np.random.default_rng(seed)
+    attendance = case["attendance"]
+    demand = rng.choice([int(key) for key in attendance], p=list(attendance.values()), size=n)
+    digest = sha256(demand.tobytes()).hexdigest()
+
+    # Keep each option's booking gap separate from its simulated shortage.
+    rows = []
+    for option in case["options"]:
+        row = check_option(case, option)
+        row.update(_simulate_option(case, option, demand, row))
+        row["draws_digest"] = digest
+        rows.append(row)
+    return {"case_id": case["case_id"], "seed": seed, "n": n,
+            "mean_demand": float(demand.mean()), "draws_digest": digest,
+            "expiry_note": "projection, not recorded outcome", "options": rows}
+
+
+def _simulate_option(case, option, demand, check):
+    # Start with unknown metrics when the supply information is incomplete.
+    metrics = dict.fromkeys(("p_shortage", "flag_risk", "mean_unmet_demand",
+                            "supply_cost_incurred", "supply_cost_quoted",
+                            "total_cost_if_session_runs", "fits_budget",
+                            "projected_expired_at_A", "projected_expired_at_B"))
+    metrics["fixed_booking_gap"] = check["missing_quantity"]
+    if check["supply_status"] == "Needs information":
+        return metrics
+
+    # Model session demand with earliest-expiring packs first.
+    session, received, _ = _stock(case, option)
+    usable = _usable_at_a(case, session, received)
+    through = date.fromisoformat(case["track_through"])
+    outcomes = [fefo_consume(usable, int(draw)) for draw in demand]
+    shortages = np.array([unmet for unmet, _ in outcomes])
+    # Include opening packs left untouched because they already expired or were protected.
+    untouched_a = 0
+    for lot in case["on_hand_lots"]:
+        expiry = date.fromisoformat(lot["expiry_date"])
+        if lot["location"] == "A" and expiry <= through:
+            untouched_a += lot["qty"] if expiry <= session.date() else lot.get("protected_qty", 0)
+    expired_a = [
+        untouched_a + sum(qty for expiry, qty in left if expiry <= through)
+        for _, left in outcomes
+    ]
+
+    # Subtract only the on-time transfer quantities from B's eligible inventory.
+    transferred = Counter()
+    for lot in received:
+        if lot.get("source_location") == "B":
+            transferred[lot["batch_id"]] += lot["qty"]
+    expired_b = sum(
+        lot["qty"] - transferred[lot["lot_id"]]
+        for lot in case["on_hand_lots"]
+        if lot["location"] == "B" and date.fromisoformat(lot["expiry_date"]) <= through
     )
 
-
-def simulate_options(case, pressure, n=10000, seed=2026):
-    """Compare supply options using the same demand and Hospital B draws."""
-    # Draw attendance, walk-ins, and Hospital B use once, in that order.
-    rng = np.random.default_rng(seed)
-    eligible = case["eligible_patients"]
-    surplus = case["hospital_b_surplus"]
-    attend = rng.binomial(eligible, case["attendance_probability"], size=n)
-    walkin = rng.poisson(eligible * pressure * case["walkin_factor"], size=n)
-    b_use = rng.poisson(surplus["own_use_rate"], size=n)
-    demand = np.minimum(case["session_capacity"], attend + walkin) * case["packs_per_patient"]
-    digest = sha256(attend.tobytes() + walkin.tobytes() + b_use.tobytes()).hexdigest()
-
-    # Score every option against the same draws.
-    options = []
-    for option in case["options"]:
-        result = check_option(case, option)
-        result["draws_digest"] = digest
-        result.update(_simulate_option(case, option, demand, b_use, result))
-        options.append(result)
-    return {
-        "seed": seed,
-        "n": n,
-        "pressure": float(pressure),
-        "mean_demand": float(demand.mean()),
-        "draws_digest": digest,
-        "options": options,
-    }
-
-
-def _simulate_option(case, option, demand, b_use, check):
-    # Leave metrics unknown when quantities, dates, or expiry information are missing.
-    if check["status"] == "Needs information":
-        return {
-            "p_shortage": None,
-            "mean_shortage": None,
-            "p95_shortage": None,
-            "mean_expired_at_A": None,
-            "mean_expired_at_B": None,
-            "mean_expired_total": None,
-            "cost": None,
-        }
-
-    # Separate day-zero stock from stock due after the session.
-    available = []
-    late_expiry = 0
-    horizon = case["horizon_days"]
-    option_lots = option["lots"]
-    for lot in case["on_hand_lots"] + option_lots:
-        expiry = lot["days_to_expiry"]
-        quantity = lot["qty"]
-        if lot.get("arrival_day", 0) > 0:
-            if expiry <= horizon:
-                late_expiry += quantity
-        elif expiry > 0:
-            available.append((expiry, quantity))
-
-    # Track unmet demand and the leftovers due to expire in each draw.
-    shortages = []
-    expired_at_a = []
-    for draw in demand:
-        shortage, remaining = fefo_consume(available, int(draw))
-        shortages.append(shortage)
-        expired_at_a.append(late_expiry + sum(qty for expiry, qty in remaining if expiry <= horizon))
-
-    # Hospital B retains no expiring surplus when the option uses one of its lots.
-    transferred = any(lot.get("source") == "hospital_b" for lot in option_lots)
-    if transferred:
-        expired_at_b = np.zeros_like(b_use)
-    else:
-        expired_at_b = np.maximum(0, case["hospital_b_surplus"]["qty"] - b_use)
-
-    # Summarize the draw outcomes and the cost of the option packs.
-    return {
-        "p_shortage": float(np.mean(np.asarray(shortages) > 0)),
-        "mean_shortage": float(np.mean(shortages)),
-        "p95_shortage": float(np.percentile(shortages, 95)),
-        "mean_expired_at_A": float(np.mean(expired_at_a)),
-        "mean_expired_at_B": float(np.mean(expired_at_b)),
-        "mean_expired_total": float(np.mean(np.asarray(expired_at_a) + expired_at_b)),
-        "cost": sum(lot["qty"] * lot["unit_cost"] for lot in option_lots),
-    }
+    # Only received supply incurs cost; only ready sessions have a total and a budget check.
+    incurred = sum(lot["qty"] * lot["unit_cost"] for lot in received)
+    quoted = sum(lot["qty"] * lot["unit_cost"] for lot in option["lots"])
+    total = incurred + case["extra_session_cost"] if check["supply_status"] == "Ready" else None
+    risk = float(np.mean(shortages > 0))
+    return dict(metrics, p_shortage=risk, flag_risk=risk > case["shortage_risk_threshold"],
+                mean_unmet_demand=float(shortages.mean()), supply_cost_incurred=incurred,
+                supply_cost_quoted=quoted, total_cost_if_session_runs=total,
+                fits_budget=None if total is None else total <= case["budget"],
+                projected_expired_at_A=float(np.mean(expired_a)), projected_expired_at_B=expired_b)
