@@ -1,0 +1,88 @@
+{
+  "case_id": "THU-001",
+  "session_datetime": "2026-12-03T09:00+01:00",
+  "track_through": "2026-12-30",
+  "booked": 10,
+  "protected": {
+    "A": 2,
+    "B": 2
+  },
+  "on_hand_lots": [
+    {
+      "lot_id": "A-ONHAND",
+      "location": "A",
+      "qty": 8,
+      "protected_qty": 2,
+      "expiry_date": "2027-01-31",
+      "arrival_datetime": null,
+      "unit_cost": null
+    },
+    {
+      "lot_id": "B-DEC10",
+      "batch_id": "B-DEC10",
+      "location": "B",
+      "qty": 4,
+      "protected_qty": 0,
+      "expiry_date": "2026-12-10",
+      "arrival_datetime": null,
+      "unit_cost": null
+    }
+  ],
+  "options": [
+    {
+      "option_id": "none",
+      "lots": []
+    },
+    {
+      "option_id": "buy4",
+      "lots": [
+        {
+          "lot_id": "BUY-4",
+          "location": "A",
+          "qty": 4,
+          "expiry_date": "2027-01-31",
+          "arrival_datetime": "2026-12-02T16:00+01:00",
+          "unit_cost": 120
+        }
+      ]
+    },
+    {
+      "option_id": "transfer_thu",
+      "lots": [
+        {
+          "lot_id": "B-DEC10",
+          "batch_id": "B-DEC10",
+          "source_location": "B",
+          "location": "A",
+          "qty": 4,
+          "expiry_date": "2026-12-10",
+          "arrival_datetime": "2026-12-03T08:00+01:00",
+          "unit_cost": 10
+        }
+      ]
+    },
+    {
+      "option_id": "transfer_fri",
+      "lots": [
+        {
+          "lot_id": "B-DEC10",
+          "batch_id": "B-DEC10",
+          "source_location": "B",
+          "location": "A",
+          "qty": 4,
+          "expiry_date": "2026-12-10",
+          "arrival_datetime": "2026-12-04T08:00+01:00",
+          "unit_cost": 10
+        }
+      ]
+    }
+  ],
+  "attendance": {
+    "8": 0.2,
+    "9": 0.3,
+    "10": 0.5
+  },
+  "extra_session_cost": 200,
+  "budget": 700,
+  "shortage_risk_threshold": 0.05
+}
