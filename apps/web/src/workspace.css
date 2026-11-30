@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-ui: var(--font);
+  --color-brand: var(--action);
+  --color-brand-hover: var(--action-hover);
+  --color-brand-pressed: var(--action-pressed);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-stroke: var(--stroke);
+  --color-line: var(--line);
+  --color-fill: var(--fill);
+  --color-paper: var(--paper);
+  --color-ready: var(--ready);
+  --color-ready-tint: var(--ready-bg);
+  --color-blocked: var(--blocked);
+  --color-blocked-tint: var(--blocked-bg);
+  --color-unknown: var(--unknown);
+  --color-unknown-tint: var(--unknown-bg);
+  --radius-button: var(--radius-control);
+  --radius-panel: var(--radius-card);
+  --shadow-lift: var(--shadow-raised);
+  --tracking-display: var(--tracking-title);
+  --tracking-section: var(--tracking-heading);
+  --text-page-title: var(--title);
+  --text-section: var(--heading);
+  --spacing-touch: var(--target);
+}
+
+@layer base {
+  body { @apply bg-fill font-ui text-ink antialiased; }
+  :focus-visible { outline: var(--focus); outline-offset: var(--focus-offset); }
+  h1[tabindex="-1"]:focus { outline: none; }
+  section[id], main[id] { scroll-margin-top: var(--s4); }
+}
+
+@layer components {
+  .button {
+    @apply inline-flex min-h-touch items-center justify-center rounded-button border border-transparent px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:border-line disabled:bg-fill disabled:text-muted;
+  }
+  .button-primary { @apply bg-brand text-paper hover:bg-brand-hover active:bg-brand-pressed; }
+  .button-secondary { @apply border-stroke bg-paper text-ink hover:bg-fill active:border-ink; }
+  .field { @apply block min-h-touch w-full min-w-0 rounded-button border border-stroke bg-paper px-3 py-2 text-sm text-ink tabular-nums disabled:border-line disabled:bg-fill disabled:text-muted; }
+  .panel { @apply rounded-panel border border-line bg-paper; }
+  .section-title { @apply text-section leading-tight font-semibold tracking-section; }
+}
