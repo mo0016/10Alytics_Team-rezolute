@@ -53,6 +53,21 @@ PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests/test_thursday_cas
 (cd apps/web && npm run build)
 ```
 
-The API tests use disposable PostgreSQL schemas to exercise authorization, concurrent claims for the same batch, late delivery, missing confirmations and receipt replay. No simulation or data from Samuel’s branch is required.
+The API tests use disposable PostgreSQL schemas to exercise authorization, concurrent claims for the same batch, late delivery, missing confirmations and receipt replay.
+
+### Modelling and demo reports
+
+The [supply comparison](reports/option_comparison.json), [forecast evaluation](reports/forecast_evaluation.csv) and [sample forecasts](reports/sample_forecast.csv) are offline, synthetic-data outputs. The case screen still uses its own readiness rules; these reports do not approve or reserve stock.
+
+From the repo root, using the same test dependencies as above (no database required):
+
+```sh
+.venv/bin/python -m pytest -q backend/tests/test_forecast.py backend/tests/test_pressure.py backend/tests/test_simulate.py
+PYTHONPATH=backend .venv/bin/python -m careloop.planning.run_case
+.venv/bin/python scripts/run_forecast_eval.py
+.venv/bin/python scripts/make_sample_forecast.py
+```
+
+The last three commands regenerate the corresponding reports.
 
 Before designing or implementing a screen, use the [CareLoop visual design guide](docs/design/index.html) and its [shared CSS tokens](docs/design/tokens.css). Open the HTML file in a browser for live component examples; no build is required.

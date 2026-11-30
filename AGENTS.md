@@ -1,6 +1,9 @@
-# Rules for the coding agent
-- Plain, beginner-readable Python with a short comment above every step.
-- Only numpy, pandas, pytest and the standard library.
-- Never change files I didn't mention. Run `PYTHONPATH=backend pytest -q` after each task and fix failures.
-- Read the CSV with encoding="utf-8-sig". Use random seed 2026 for anything random.
-- All numbers must come from the data or from data/demo/thursday_case.json. Never invent values.
+# Modelling conventions
+
+These rules apply to `backend/careloop/evidence/`, `backend/careloop/planning/`, and their scripts and tests. They do not restrict the web app, API or operations modules.
+
+- Use plain Python and explain non-obvious assumptions.
+- Keep modelling dependencies to NumPy, pandas and the standard library; use pytest for tests.
+- Read source CSVs with `encoding="utf-8-sig"`. Use seed `2026` when reproducing the demo simulation.
+- Derive figures from the source data or the labelled assumptions in `data/demo/thursday_case.json`.
+- Run the focused check for the changed module. See the README for commands.
